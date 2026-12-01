@@ -1,0 +1,9 @@
+data/
+refs/
+__pycache__/
+*.pyc
+*.c
+*.so
+*.html
+build/
+
