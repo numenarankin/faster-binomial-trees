@@ -80,9 +80,11 @@ class AlgoSpec:
     step: str
     runner: Callable[[tuple, int], np.ndarray]
     source: str
-    parity_mode: str = "any"  # "any", "odd", "even_ge4", or "ge2"
+    parity_mode: str = "any"  # "any", "odd", "even_ge4", "ge2", or "adaptive"
     crr_exact: bool = False  # True if algorithm matches CRR at same N
     oscillating: bool = False  # True for plain CRR (consecutive-pair tolerance rule)
+    adaptive: bool = False  # True for tolerance-driven adaptive-N variants (v10, v14, v15c)
+    stats_runner: Callable[[tuple, float], dict] | None = None  # Optional adaptive stats probe
 
 
 def effective_nsteps(nsteps: int, parity_mode: str) -> int:
@@ -189,6 +191,50 @@ def _make_batch_runner(fn, **extra_kwargs) -> Callable[[tuple, int], np.ndarray]
         return np.asarray(res, dtype=np.float64)
 
     return _run
+
+
+def _make_adaptive_runner(fn, **extra_kwargs):
+    """Build (timed_runner(arrays, tol), stats_runner(arrays, tol)) for adaptive-N algos."""
+    try:
+        params = inspect.signature(fn).parameters
+        has_sig = True
+    except (ValueError, TypeError):
+        params = {}
+        has_sig = False
+
+    if has_sig:
+        filtered_kwargs = {k: v for k, v in extra_kwargs.items() if k in params}
+    else:
+        filtered_kwargs = dict(extra_kwargs)
+
+    def _run(arrays: tuple, tol: float) -> np.ndarray:
+        callput, S, K, r, T, sigma, q = arrays
+        kwargs = dict(filtered_kwargs)
+        kwargs["tol"] = float(tol)
+        if (not has_sig or "exercise" in params) and "exercise" not in kwargs:
+            kwargs["exercise"] = "american"
+        if not has_sig or "return_stats" in params:
+            kwargs["return_stats"] = False
+        res = fn(callput, S, K, r, T, sigma, q, **kwargs)
+        if isinstance(res, tuple):
+            res = res[0]
+        return np.asarray(res, dtype=np.float64)
+
+    def _stats(arrays: tuple, tol: float) -> dict:
+        if has_sig and "return_stats" not in params:
+            return {}
+        callput, S, K, r, T, sigma, q = arrays
+        kwargs = dict(filtered_kwargs)
+        kwargs["tol"] = float(tol)
+        if (not has_sig or "exercise" in params) and "exercise" not in kwargs:
+            kwargs["exercise"] = "american"
+        kwargs["return_stats"] = True
+        res = fn(callput, S, K, r, T, sigma, q, **kwargs)
+        if isinstance(res, tuple) and len(res) >= 2 and isinstance(res[1], dict):
+            return res[1]
+        return {}
+
+    return _run, _stats
 
 
 def load_plugin_spec(plugin_str: str, idx: int) -> AlgoSpec:
@@ -313,6 +359,17 @@ def discover_algorithms(
         ("v08b_shared_lattice_tian_bbs", "v08_batch_shared_lattice", "price_batch_shared_lattice", f"v08b Shared-lat Tian+BBS ({num_threads}t)", "Step 8", "ge2", False, False, {"tree": "tian", "use_bbs": True, "parallel": True, "num_threads": num_threads}),
         ("v09_parallel_lr", "v09_batch_parallel_lr", "price_batch_parallel_lr", f"v09 Parallel LR ({num_threads}t)", "Step 8", "odd", False, False, {"use_bbs": False, "parallel": True, "num_threads": num_threads}),
         ("v09b_parallel_lr_richardson", "v09_batch_parallel_lr", "price_batch_parallel_lr_richardson", f"v09b Parallel LR+Rich ({num_threads}t)", "Step 8", "odd", False, False, {"parallel": True, "num_threads": num_threads}),
+        ("v10_rust_simd_lr", "v10_rust_simd_lr", "price_batch_rust_simd_lr", f"v10r Rust SIMD LR ({num_threads}t)", "Rust", "odd", False, False, {"parallel": True, "num_threads": num_threads}),
+        ("v10b_rust_simd_lr_richardson", "v10_rust_simd_lr", "price_batch_rust_simd_lr_richardson", f"v10rb Rust SIMD LR+R ({num_threads}t)", "Rust", "odd", False, False, {"parallel": True, "num_threads": num_threads}),
+        ("v11_lr_otm", "v11_lr_otm_truncated", "price_batch_lr_otm", f"v11 OTM-Trunc LR ({num_threads}t)", "Step 11", "odd", False, False, {"use_bbs": False, "parallel": True, "num_threads": num_threads}),
+        ("v11b_lr_otm_richardson", "v11_lr_otm_truncated", "price_batch_lr_otm_richardson", f"v11b OTM-Trunc LR+R ({num_threads}t)", "Step 11", "odd", False, False, {"parallel": True, "num_threads": num_threads}),
+        ("v12_lr_hybrid_ftz_fma", "v12_lr_hybrid_ftz_fma", "price_batch_hybrid_lr", f"v12 Hybrid FTZ/FMA ({num_threads}t)", "Step 12", "odd", False, False, {"use_bbs": False, "parallel": True, "num_threads": num_threads}),
+        ("v12b_lr_hybrid_ftz_fma_richardson", "v12_lr_hybrid_ftz_fma", "price_batch_hybrid_lr_richardson", f"v12b Hybrid+Rich ({num_threads}t)", "Step 12", "odd", False, False, {"parallel": True, "num_threads": num_threads}),
+        ("v13_lr_multistep_fused", "v13_lr_multistep_fused", "price_batch_lr_multistep_fused", f"v13 Fused-4 LR ({num_threads}t)", "Step 13", "odd", False, False, {"use_bbs": False, "parallel": True, "num_threads": num_threads}),
+        ("v13b_lr_multistep_fused_richardson", "v13_lr_multistep_fused", "price_batch_lr_richardson_multistep_fused", f"v13b Fused-4 LR+R ({num_threads}t)", "Step 13", "odd", False, False, {"parallel": True, "num_threads": num_threads}),
+        ("v14_lr_stacked_fixed", "v14_lr_stacked_all", "price_batch_stacked_lr_richardson", f"v14 Stacked Fixed-N ({num_threads}t)", "Step 14", "odd", False, False, {"use_adaptive": False, "parallel": True, "num_threads": num_threads}),
+        ("v15_cuda_lr", "v15_cuda_lr_gpu", "price_batch_cuda_lr", "v15 CUDA GPU LR", "Step 15", "odd", False, False, {"use_analytic_short_circuit": False}),
+        ("v15b_cuda_lr_richardson", "v15_cuda_lr_gpu", "price_batch_cuda_lr_richardson", "v15b CUDA GPU LR+Rich", "Step 15", "odd", False, False, {"use_analytic_short_circuit": False}),
     ]
 
     for (
@@ -330,6 +387,10 @@ def discover_algorithms(
         if mod is None:
             skipped.append((algo_id, f"{mod_name} not implemented/built"))
             continue
+        if mod_name == "v15_cuda_lr_gpu" and hasattr(mod, "cuda_device_count"):
+            if mod.cuda_device_count() <= 0:
+                skipped.append((algo_id, "no CUDA GPU visible"))
+                continue
         fn = getattr(mod, fn_name, None)
         if fn is None:
             skipped.append((algo_id, f"{mod_name}.{fn_name} not found"))
@@ -344,6 +405,42 @@ def discover_algorithms(
                 parity_mode=parity_mode,
                 crr_exact=crr_exact,
                 oscillating=oscillating,
+            )
+        )
+
+    # Tolerance-driven adaptive-N variations (Steps 10, 14, 15)
+    planned_adaptive = [
+        ("v10_lr_adaptive_n", "v10_lr_adaptive_n", "price_batch_adaptive_lr_richardson", f"v10 Adaptive-N LR+R ({num_threads}t)", "Step 10", {"parallel": True, "num_threads": num_threads}),
+        ("v14b_lr_stacked_adaptive", "v14_lr_stacked_all", "price_batch_stacked_lr_richardson", f"v14b Stacked Adapt ({num_threads}t)", "Step 14", {"use_adaptive": True, "parallel": True, "num_threads": num_threads}),
+        ("v15c_cuda_adaptive", "v15_cuda_lr_gpu", "price_batch_cuda_adaptive_lr_richardson", "v15c CUDA Adaptive-N", "Step 15", {"use_analytic_short_circuit": True}),
+    ]
+
+    for algo_id, mod_name, fn_name, label, step, extra_kwargs in planned_adaptive:
+        mod = _try_import(mod_name)
+        if mod is None:
+            skipped.append((algo_id, f"{mod_name} not implemented/built"))
+            continue
+        if mod_name == "v15_cuda_lr_gpu" and hasattr(mod, "cuda_device_count"):
+            if mod.cuda_device_count() <= 0:
+                skipped.append((algo_id, "no CUDA GPU visible"))
+                continue
+        fn = getattr(mod, fn_name, None)
+        if fn is None:
+            skipped.append((algo_id, f"{mod_name}.{fn_name} not found"))
+            continue
+        timed_runner, stats_runner = _make_adaptive_runner(fn, **extra_kwargs)
+        specs.append(
+            AlgoSpec(
+                algo_id=algo_id,
+                label=label,
+                step=step,
+                runner=timed_runner,
+                source=getattr(mod, "__file__", mod_name),
+                parity_mode="adaptive",
+                crr_exact=False,
+                oscillating=False,
+                adaptive=True,
+                stats_runner=stats_runner,
             )
         )
 
@@ -536,31 +633,156 @@ def benchmark_dataset_at_n(
     return records
 
 
+def benchmark_adaptive_dataset(
+    ds_label: str,
+    df: pd.DataFrame,
+    arrays: tuple,
+    adaptive_specs: list[AlgoSpec],
+    tol_list: list[float],
+    repeats: int,
+) -> list[dict]:
+    """Benchmark tolerance-driven adaptive-N algorithms (v10, v14b, v15c)."""
+    if not adaptive_specs or not tol_list:
+        return []
+
+    n_opts = len(df)
+    callput = arrays[0]
+    has_ref = "ref_price" in df.columns
+    ref_prices = df["ref_price"].to_numpy(dtype=np.float64) if has_ref else None
+    q_val = float(df["q"].iloc[0])
+
+    print(
+        f"\n=== {ds_label} Adaptive-N Sweep (contracts={n_opts:,}, q={q_val:.3f}, "
+        f"ref_price={'yes' if has_ref else 'no'}) ==="
+    )
+    header = (
+        f"{'Algo':28s} | {'tol':>7s} | {'MeanN':>6s} | {'Time(ms)':>9s} | "
+        f"{'Opts/s':>11s} | {'us/opt':>8s}"
+    )
+    if has_ref:
+        header += f" | {'RMS Err':>10s} | {'Max|Err|':>10s} | {'P99|Err|':>10s} | {'Bias':>10s} | {'Call RMS':>10s} | {'Put RMS':>10s}"
+    print(header)
+    print("-" * len(header))
+
+    records: list[dict] = []
+    for spec in adaptive_specs:
+        for tol in tol_list:
+            elapsed, prices, inner_iters = time_algo(spec.runner, arrays, tol, repeats)
+            assert prices.shape == (n_opts,), f"{spec.algo_id}: bad shape {prices.shape}"
+            assert np.all(np.isfinite(prices)), f"{spec.algo_id}: non-finite values"
+            assert float(np.min(prices)) >= -1e-10, f"{spec.algo_id}: negative price {np.min(prices)}"
+
+            mean_n = None
+            stats = {}
+            if spec.stats_runner is not None:
+                try:
+                    stats = spec.stats_runner(arrays, tol)
+                except Exception:
+                    stats = {}
+            if "mean_n" in stats:
+                mean_n = float(stats["mean_n"])
+            elif "n_used" in stats:
+                mean_n = float(np.mean(stats["n_used"]))
+
+            time_ms = 1e3 * elapsed
+            opts_per_s = n_opts / elapsed
+            us_per_opt = 1e6 * elapsed / n_opts
+            mean_n_str = f"{mean_n:6.1f}" if mean_n is not None else f"{'---':>6s}"
+
+            metrics = None
+            ref_str = ""
+            if has_ref and ref_prices is not None:
+                metrics = compute_error_metrics(prices, ref_prices, callput=callput)
+                ref_str = (
+                    f" | {metrics['rms_error']:10.6f} | {metrics['max_abs_error']:10.6f} | "
+                    f"{metrics['p99_abs_error']:10.6f} | {metrics['mean_signed_error']:+10.6f} | "
+                    f"{metrics['calls']['rms_error']:10.6f} | {metrics['puts']['rms_error']:10.6f}"
+                )
+
+            print(
+                f"{spec.label:28s} | {tol:7.0e} | {mean_n_str} | {time_ms:9.2f} | "
+                f"{opts_per_s:11.1f} | {us_per_opt:8.2f}{ref_str}"
+            )
+
+            rec = {
+                "dataset": ds_label,
+                "contracts": n_opts,
+                "q": q_val,
+                "requested_nsteps": 0,
+                "effective_nsteps": int(round(mean_n)) if mean_n is not None else 0,
+                "target_tol": float(tol),
+                "mean_n_used": mean_n,
+                "adaptive": True,
+                "algo_id": spec.algo_id,
+                "label": spec.label,
+                "step": spec.step,
+                "source": spec.source,
+                "oscillating": False,
+                "elapsed_s": elapsed,
+                "median_time_ms": time_ms,
+                "opts_per_s": opts_per_s,
+                "us_per_opt": us_per_opt,
+                "speedup_vs_v01": None,
+                "inner_iters": inner_iters,
+                "max_diff_vs_crr": None,
+            }
+            if metrics is not None:
+                rec.update(
+                    {
+                        "rms_error": metrics["rms_error"],
+                        "max_abs_error": metrics["max_abs_error"],
+                        "mae": metrics["mae"],
+                        "p99_abs_error": metrics["p99_abs_error"],
+                        "mean_signed_error": metrics["mean_signed_error"],
+                        "filtered_mape": metrics["filtered_mape"],
+                        "call_rms_error": metrics["calls"]["rms_error"],
+                        "put_rms_error": metrics["puts"]["rms_error"],
+                    }
+                )
+            records.append(rec)
+
+    return records
+
+
 def print_tolerance_summary(records: list[dict]) -> None:
-    """Print time-to-tolerance summary whenever multiple step counts are run."""
+    """Print time-to-tolerance summary whenever multiple step counts or adaptive tols are run."""
     df = pd.DataFrame(records)
     if df.empty or "rms_error" not in df.columns:
         return
-    if df["effective_nsteps"].nunique() < 2:
+    is_adapt_col = df["adaptive"].eq(True) if "adaptive" in df.columns else pd.Series(False, index=df.index)
+    has_adaptive = bool(is_adapt_col.any())
+    fixed_df = df[~is_adapt_col]
+    if not has_adaptive and fixed_df["effective_nsteps"].nunique() < 2:
         return
 
-    print("\n=== Time-to-Tolerance Summary (Smallest N Hitting RMS <= tol) ===")
+    print("\n=== Time-to-Tolerance Summary (Fastest Point Hitting RMS <= tol) ===")
     for ds, ds_df in df.groupby("dataset", sort=False):
         print(f"\n  Dataset: {ds}")
-        hdr = f"  {'Algo':28s}" + "".join(f" | {'tol=' + f'{tol:.0e}':>18s}" for tol in TOLERANCE_LADDER)
+        hdr = f"  {'Algo':28s}" + "".join(f" | {'tol=' + f'{tol:.0e}':>20s}" for tol in TOLERANCE_LADDER)
         print(hdr)
         print("  " + "-" * (len(hdr) - 2))
         for algo_id, adf in ds_df.groupby("algo_id", sort=False):
             label = adf["label"].iloc[0]
-            pairs = list(zip(adf["effective_nsteps"].tolist(), adf["rms_error"].tolist()))
-            by_n = {int(r.effective_nsteps): float(r.median_time_ms) for r in adf.itertuples()}
+            algo_is_adapt = bool(adf["adaptive"].eq(True).iloc[0]) if "adaptive" in adf.columns else False
             cells = []
-            for tol in TOLERANCE_LADDER:
-                n_star = find_min_steps_for_tolerance(pairs, tol=tol, require_consecutive_pair=False)
-                if n_star is None:
-                    cells.append(f"{'---':>18s}")
-                else:
-                    cells.append(f"{f'N={n_star} ({by_n[n_star]:.1f}ms)':>18s}")
+            if algo_is_adapt:
+                for tol in TOLERANCE_LADDER:
+                    ok = adf[adf["rms_error"] <= tol]
+                    if ok.empty:
+                        cells.append(f"{'---':>20s}")
+                    else:
+                        best = ok.loc[ok["median_time_ms"].idxmin()]
+                        t_tag = f"{float(best['target_tol']):.0e}"
+                        cells.append(f"{f't={t_tag} ({float(best.median_time_ms):.2f}ms)':>20s}")
+            else:
+                pairs = list(zip(adf["effective_nsteps"].tolist(), adf["rms_error"].tolist()))
+                by_n = {int(r.effective_nsteps): float(r.median_time_ms) for r in adf.itertuples()}
+                for tol in TOLERANCE_LADDER:
+                    n_star = find_min_steps_for_tolerance(pairs, tol=tol, require_consecutive_pair=False)
+                    if n_star is None:
+                        cells.append(f"{'---':>20s}")
+                    else:
+                        cells.append(f"{f'N={n_star} ({by_n[n_star]:.2f}ms)':>20s}")
             print(f"  {label:28s}" + "".join(f" | {c}" for c in cells))
 
 
@@ -568,7 +790,11 @@ def render_markdown_table(records: list[dict]) -> str:
     df = pd.DataFrame(records)
     lines = ["# Unified Algorithm Benchmark Results\n"]
     has_ref = "rms_error" in df.columns
-    for (ds, req_n), gdf in df.groupby(["dataset", "requested_nsteps"], sort=False):
+    is_adapt_col = df["adaptive"].eq(True) if "adaptive" in df.columns else pd.Series(False, index=df.index)
+    fixed_df = df[~is_adapt_col]
+    adapt_df = df[is_adapt_col]
+
+    for (ds, req_n), gdf in fixed_df.groupby(["dataset", "requested_nsteps"], sort=False):
         q_val = gdf["q"].iloc[0]
         contracts = int(gdf["contracts"].iloc[0])
         lines.append(f"## {ds} (`N={req_n}`, {contracts:,} contracts, `q={q_val:.3f}`)\n")
@@ -596,6 +822,36 @@ def render_markdown_table(records: list[dict]) -> str:
                 )
             lines.append(base_cols)
         lines.append("")
+
+    for ds, gdf in adapt_df.groupby("dataset", sort=False):
+        q_val = gdf["q"].iloc[0]
+        contracts = int(gdf["contracts"].iloc[0])
+        lines.append(f"## {ds} (Adaptive-N Sweep, {contracts:,} contracts, `q={q_val:.3f}`)\n")
+        if has_ref:
+            lines.append(
+                "| Variant | Step | `tol` | Mean `N` | Median Time (ms) | Throughput (opts/s) | Latency (us/opt) | RMS Error | Max `\\|Err\\|` | P99 `\\|Err\\|` | Mean Signed Bias | Call RMS | Put RMS |"
+            )
+            lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+        else:
+            lines.append(
+                "| Variant | Step | `tol` | Mean `N` | Median Time (ms) | Throughput (opts/s) | Latency (us/opt) |"
+            )
+            lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: |")
+
+        for r in gdf.itertuples(index=False):
+            mn = f"{r.mean_n_used:.1f}" if pd.notna(r.mean_n_used) else "---"
+            base_cols = (
+                f"| `{r.label}` | {r.step} | `{r.target_tol:.0e}` | {mn} | {r.median_time_ms:.2f} | "
+                f"{r.opts_per_s:,.1f} | {r.us_per_opt:.2f} |"
+            )
+            if has_ref:
+                base_cols += (
+                    f" {r.rms_error:.6f} | {r.max_abs_error:.6f} | {r.p99_abs_error:.6f} | "
+                    f"{r.mean_signed_error:+.6f} | {r.call_rms_error:.6f} | {r.put_rms_error:.6f} |"
+                )
+            lines.append(base_cols)
+        lines.append("")
+
     return "\n".join(lines) + "\n"
 
 
@@ -630,7 +886,14 @@ def main() -> None:
         "--threads",
         type=int,
         default=8,
-        help="Thread count for multi-core variants (v03c Numba, v08, v09; default 8 for hybrid CPUs)",
+        help="Thread count for multi-core variants (v03c..v14; default 8 for hybrid CPUs)",
+    )
+    parser.add_argument(
+        "--adaptive-tols",
+        type=float,
+        nargs="+",
+        default=[1e-2, 1e-3, 1e-4],
+        help="Tolerance ladder for adaptive-N variants (v10, v14b, v15c; default: 1e-2 1e-3 1e-4)",
     )
     parser.add_argument("--list", action="store_true", help="List discovered and skipped algorithms, then exit")
     parser.add_argument("--json-out", type=Path, default=None, help="Save raw JSON results (outside faster-binomial-trees/)")
@@ -666,6 +929,8 @@ def main() -> None:
 
     ds_map = SUBSET_DATASETS if args.subset else FULL_DATASETS
     step_list = args.ladder if args.ladder else [args.nsteps]
+    fixed_specs = [s for s in specs if not s.adaptive]
+    adaptive_specs = [s for s in specs if s.adaptive]
     all_records: list[dict] = []
 
     for ds_key in args.datasets:
@@ -675,16 +940,28 @@ def main() -> None:
             continue
         df = pd.read_parquet(path)
         arrays = prepare_arrays(df)
-        for n_val in step_list:
+        if fixed_specs:
+            for n_val in step_list:
+                all_records.extend(
+                    benchmark_dataset_at_n(
+                        ds_label,
+                        df,
+                        arrays,
+                        fixed_specs,
+                        n_val,
+                        args.repeats,
+                        max_seconds=args.max_seconds,
+                    )
+                )
+        if adaptive_specs:
             all_records.extend(
-                benchmark_dataset_at_n(
+                benchmark_adaptive_dataset(
                     ds_label,
                     df,
                     arrays,
-                    specs,
-                    n_val,
+                    adaptive_specs,
+                    args.adaptive_tols,
                     args.repeats,
-                    max_seconds=args.max_seconds,
                 )
             )
 
