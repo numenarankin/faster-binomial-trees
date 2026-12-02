@@ -18,6 +18,7 @@ STRAT_BASE_PATH = PROC_DIR / "stratified_100_chain.parquet"
 STRAT_HIGH_DIV_PATH = PROC_DIR / "stratified_100_high_div.parquet"
 
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v03_crr_compiled
 from v01_crr_pure_python import crr_pure_python, price_batch_pure_python
@@ -61,7 +62,7 @@ class TestV03CrrCompiled(unittest.TestCase):
 
     def test_unified_build_script_step04_config(self):
         """Audit Fix B.4: scripts/build_cython.py owns step04 flags and target config."""
-        build_script = ROOT / "scripts" / "build_cython.py"
+        build_script = ROOT / "scripts" / "build" / "build_cython.py"
         self.assertTrue(build_script.is_file(), "Missing unified scripts/build_cython.py")
 
         spec = importlib.util.spec_from_file_location("build_cython", build_script)
@@ -79,17 +80,17 @@ class TestV03CrrCompiled(unittest.TestCase):
         self.assertIn("step04", mod.TARGETS)
         self.assertEqual(
             mod.TARGETS["step04"],
-            [("v03_crr_compiled", "v03_crr_compiled.pyx", False)],
+            [("v03_crr_compiled", "engines/v03_crr_compiled.pyx", False, False)],
         )
         tag_target, entries_target = mod.resolve_extensions("step04", None)
         self.assertEqual(tag_target, "step04")
-        self.assertEqual(entries_target, [("v03_crr_compiled", "v03_crr_compiled.pyx", False)])
+        self.assertEqual(entries_target, [("v03_crr_compiled", "engines/v03_crr_compiled.pyx", False, False)])
 
         tag_only, entries_only = mod.resolve_extensions(None, ["v03_crr_compiled"])
         self.assertEqual(tag_only, "v03_crr_compiled")
-        self.assertEqual(entries_only, [("v03_crr_compiled", "v03_crr_compiled.pyx", False)])
+        self.assertEqual(entries_only, [("v03_crr_compiled", "engines/v03_crr_compiled.pyx", False, False)])
 
-        ext = mod.make_extension("v03_crr_compiled", "v03_crr_compiled.pyx", False)
+        ext = mod.make_extension("v03_crr_compiled", "engines/v03_crr_compiled.pyx", False)
         self.assertIn("m", ext.libraries)
         self.assertNotIn("-fopenmp", ext.extra_compile_args)
         self.assertNotIn("-fopenmp", ext.extra_link_args)
@@ -105,7 +106,7 @@ class TestV03CrrCompiled(unittest.TestCase):
 
     def test_no_c99_fmax_and_source_hygiene(self):
         """Audit Fix A.3: v03_crr_compiled.pyx must never use C99 fmax or em dashes."""
-        pyx_path = ROOT / "v03_crr_compiled.pyx"
+        pyx_path = ROOT / "engines" / "v03_crr_compiled.pyx"
         self.assertTrue(pyx_path.is_file(), "Missing v03_crr_compiled.pyx")
         source = pyx_path.read_text(encoding="utf-8")
 

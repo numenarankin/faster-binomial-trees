@@ -1,9 +1,19 @@
-data/
-refs/
+# Project data and external reference repositories live outside the code repo
+/data/
+/refs/
+
+# Python / Cython / Native build artifacts
 __pycache__/
-*.pyc
+*.py[cod]
 *.c
 *.so
+*.dylib
+*.dll
+*.o
 *.html
 build/
-
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

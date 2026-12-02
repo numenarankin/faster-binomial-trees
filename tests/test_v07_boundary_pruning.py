@@ -31,6 +31,7 @@ REF_BOUNDARY_CSV = (
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 from v01_crr_pure_python import crr_pure_python, price_batch_pure_python
 import v07_boundary_pruning as v07
@@ -1441,7 +1442,7 @@ class TestAuditFixSourceInvariants(unittest.TestCase):
         )
 
     def test_unified_build_script_only(self):
-        build_script = ROOT / "scripts" / "build_cython.py"
+        build_script = ROOT / "scripts" / "build" / "build_cython.py"
         self.assertTrue(build_script.exists(), "Unified scripts/build_cython.py must exist")
         self.assertIn('"step07"', build_script.read_text(encoding="utf-8"))
         fragmented = ROOT / "scripts" / "compile_v07_boundary_pruning.py"
@@ -1453,7 +1454,7 @@ class TestAuditFixSourceInvariants(unittest.TestCase):
     def test_zero_em_dashes_in_step07_files(self):
         candidates = [
             ROOT / "v07_boundary_pruning.pyx",
-            ROOT / "scripts" / "benchmark_v07_boundary_pruning.py",
+            ROOT / "scripts" / "benchmarks" / "benchmark_v07_boundary_pruning.py",
             Path(__file__).resolve(),
         ]
         for path in candidates:

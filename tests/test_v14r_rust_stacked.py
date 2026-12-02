@@ -9,6 +9,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 PROC_DIR = ROOT.parent / "data" / "processed"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v14_lr_stacked_all as v14  # noqa: E402
 import v14r_rust_stacked_lr as v14r  # noqa: E402

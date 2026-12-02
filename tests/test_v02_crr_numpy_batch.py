@@ -14,6 +14,7 @@ PROJECT_ROOT = ROOT.parent
 DATA_DIR = PROJECT_ROOT / "data" / "processed"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 from v01_crr_pure_python import crr_pure_python, price_batch_pure_python
 from v02_crr_numpy_batch import (
@@ -27,7 +28,7 @@ from v02_crr_numpy_batch import (
 def _load_crr_binomial_py():
     """Load uncompiled crr_binomial.py explicitly (bypassing any compiled .so)."""
     spec = importlib.util.spec_from_file_location(
-        "crr_binomial_py_uncompiled", ROOT / "crr_binomial.py"
+        "crr_binomial_py_uncompiled", ROOT / "engines" / "crr_binomial.py"
     )
     mod = importlib.util.module_from_spec(spec)
     assert spec is not None and spec.loader is not None

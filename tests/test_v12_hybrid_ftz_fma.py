@@ -29,6 +29,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v09_batch_parallel_lr as v09
 import v12_lr_hybrid_ftz_fma as v12
@@ -138,8 +139,8 @@ class TestBuildAndCodegen(unittest.TestCase):
             self.assertEqual(info["default_hybrid_threads"], 14)
 
     def test_objdump_fma_emitted_in_v12_and_absent_in_v09(self):
-        v12_sos = sorted(ROOT.glob("v12_lr_hybrid_ftz_fma*.so"))
-        v09_sos = sorted(ROOT.glob("v09_batch_parallel_lr*.so"))
+        v12_sos = sorted((ROOT / "engines").glob("v12_lr_hybrid_ftz_fma*.so"))
+        v09_sos = sorted((ROOT / "engines").glob("v09_batch_parallel_lr*.so"))
         self.assertTrue(v12_sos, "Compiled v12_lr_hybrid_ftz_fma*.so not found")
         self.assertTrue(v09_sos, "Compiled v09_batch_parallel_lr*.so not found")
 
@@ -160,7 +161,7 @@ class TestBuildAndCodegen(unittest.TestCase):
         self.assertEqual(v09_pd, 0)
 
     def test_source_hygiene_no_fmax_no_em_dash_no_fast_math(self):
-        src_path = ROOT / "v12_lr_hybrid_ftz_fma.pyx"
+        src_path = ROOT / "engines" / "v12_lr_hybrid_ftz_fma.pyx"
         self.assertTrue(src_path.exists(), f"Missing {src_path}")
         src_text = src_path.read_text(encoding="utf-8")
 
@@ -174,9 +175,9 @@ class TestBuildAndCodegen(unittest.TestCase):
             "Em dash character is forbidden in v12_lr_hybrid_ftz_fma.pyx",
         )
 
-        build_mod = importlib.import_module("scripts.build_cython")
+        build_mod = importlib.import_module("scripts.build.build_cython")
         ext = build_mod.make_extension(
-            "v12_lr_hybrid_ftz_fma", "v12_lr_hybrid_ftz_fma.pyx", True, True
+            "v12_lr_hybrid_ftz_fma", "engines/v12_lr_hybrid_ftz_fma.pyx", True, True
         )
         self.assertIn("-ffp-contract=fast", ext.extra_compile_args)
         self.assertNotIn("-ffast-math", ext.extra_compile_args)
@@ -1061,6 +1062,7 @@ class TestEdgeCasesAndValidation(unittest.TestCase):
     def test_omp_num_threads_startup_respect_fresh_subprocesses(self):
         script = (
             "import json, sys; "
+            f"sys.path.insert(0, {str(ROOT / 'engines')!r}); "
             f"sys.path.insert(0, {str(ROOT)!r}); "
             "import v12_lr_hybrid_ftz_fma as v12; "
             "info = v12.v12_runtime_info(); "

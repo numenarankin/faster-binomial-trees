@@ -28,6 +28,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v05_tian as v05
 import v09_batch_parallel_lr as v09
@@ -179,7 +180,7 @@ class TestModuleHygieneAndExports(unittest.TestCase):
             self.assertTrue(callable(getattr(v10, name)))
 
     def test_pyx_source_has_no_c99_fmax_fmin_or_em_dashes(self):
-        src_path = ROOT / "v10_lr_adaptive_n.pyx"
+        src_path = ROOT / "engines" / "v10_lr_adaptive_n.pyx"
         self.assertTrue(src_path.exists(), f"Missing source file {src_path}")
         src = src_path.read_text(encoding="utf-8")
         self.assertNotIn(

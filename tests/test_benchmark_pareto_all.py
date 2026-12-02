@@ -45,8 +45,10 @@ PROC_DIR = ROOT.parent / "data" / "processed"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+    sys.path.insert(0, str(ROOT / "scripts" / "data"))
+sys.path.insert(0, str(ROOT / "scripts" / "benchmarks"))
 
 import accuracy_metrics as step2_metrics  # noqa: E402
 import benchmark_pareto_all as bpa  # noqa: E402
@@ -1248,7 +1250,7 @@ class TestVariantRegistryAndAuditFixes(unittest.TestCase):
                 bpa.validate_variant_nsteps(vid, good_n)
 
     def test_source_hygiene_and_audit_compliance(self) -> None:
-        src_path = SCRIPTS_DIR / "benchmark_pareto_all.py"
+        src_path = ROOT / "scripts" / "benchmarks" / "benchmark_pareto_all.py"
         src = src_path.read_text(encoding="utf-8")
 
         # Strict style rule: zero em dashes anywhere in source code.
@@ -1642,7 +1644,7 @@ class TestEndToEndSmoke(unittest.TestCase):
 
             cmd_all = [
                 sys.executable,
-                str(SCRIPTS_DIR / "benchmark_pareto_all.py"),
+                str(ROOT / "scripts" / "benchmarks" / "benchmark_pareto_all.py"),
                 "all",
                 "--quick",
                 "--repeats",
@@ -1741,7 +1743,7 @@ class TestEndToEndSmoke(unittest.TestCase):
             # Verify decoupled `report` subcommand regenerates plots and Markdown cleanly
             cmd_report = [
                 sys.executable,
-                str(SCRIPTS_DIR / "benchmark_pareto_all.py"),
+                str(ROOT / "scripts" / "benchmarks" / "benchmark_pareto_all.py"),
                 "report",
                 "--in-json",
                 str(tmp_out / "pareto_raw_results.json"),

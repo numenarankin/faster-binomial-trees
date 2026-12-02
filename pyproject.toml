@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0", "cython>=3.0.10", "numpy==1.26.4"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "faster-binomial-trees"
+version = "1.0.0"
+description = "High-performance American option pricing with stacked binomial trees (Cython, Rust AVX2, and FP64 CUDA)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy==1.26.4",
+    "scipy>=1.11,<1.15",
+    "pandas==2.3.2",
+    "pyarrow==22.0.0",
+    "cython>=3.0.10",
+    "duckdb>=1.0.0",
+    "matplotlib>=3.8.0",
+]
+
+[project.optional-dependencies]
+cloud = ["modal>=0.70.0"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "engines"]
+testpaths = ["tests"]

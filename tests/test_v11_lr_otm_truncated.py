@@ -15,6 +15,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v09_batch_parallel_lr as v09
 import v11_lr_otm_truncated as v11
@@ -1343,7 +1344,7 @@ class TestParallelDeterminismAndTelemetry(unittest.TestCase):
             )
 
     def test_static_source_audit_no_fmax_no_em_dash(self):
-        src_path = ROOT / "v11_lr_otm_truncated.pyx"
+        src_path = ROOT / "engines" / "v11_lr_otm_truncated.pyx"
         text = src_path.read_text(encoding="utf-8")
         self.assertIsNone(
             re.search(r"\bfmax\s*\(", text),

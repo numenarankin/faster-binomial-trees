@@ -16,6 +16,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v01_crr_pure_python
 import v08_batch_shared_lattice as v08
@@ -812,7 +813,7 @@ class TestEdgeCasesAndGuards(unittest.TestCase):
     def test_no_c99_fmax_and_nan_propagation(self):
         # Audit Fix A.3: Zero C99 fmax in v08/v09 .pyx sources and strict NaN propagation.
         for fname in ("v08_batch_shared_lattice.pyx", "v09_batch_parallel_lr.pyx"):
-            src_path = ROOT / fname
+            src_path = ROOT / "engines" / fname
             self.assertTrue(src_path.exists(), f"Expected source file {src_path}")
             code_lines = []
             for line in src_path.read_text(encoding="utf-8").splitlines():

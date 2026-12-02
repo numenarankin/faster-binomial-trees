@@ -28,6 +28,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v09_batch_parallel_lr as v09
 import v13_lr_multistep_fused as v13
@@ -1234,7 +1235,7 @@ class TestSourceHygiene(unittest.TestCase):
     """Verify v13 Cython source obeys project numerical and style hygiene rules."""
 
     def test_v13_source_no_c99_fmax_and_no_em_dash(self):
-        src_path = ROOT / "v13_lr_multistep_fused.pyx"
+        src_path = ROOT / "engines" / "v13_lr_multistep_fused.pyx"
         self.assertTrue(src_path.exists(), f"Missing {src_path}")
         text = src_path.read_text(encoding="utf-8")
         self.assertIsNone(

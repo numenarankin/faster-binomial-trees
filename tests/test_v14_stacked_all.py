@@ -35,6 +35,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v09_batch_parallel_lr as v09
 import v14_lr_stacked_all as v14
@@ -280,6 +281,7 @@ class TestBuildCodegenAndMXCSR(unittest.TestCase):
     def test_omp_num_threads_fresh_subprocess_respect(self):
         snippet = (
             "import json, sys; "
+            f"sys.path.insert(0, {str(ROOT / 'engines')!r}); "
             f"sys.path.insert(0, {str(ROOT)!r}); "
             "import v14_lr_stacked_all as v14; "
             "info = v14.v14_runtime_info(); "
@@ -1372,7 +1374,7 @@ class TestEdgeCasesValidationAndFullSPYGate(unittest.TestCase):
             )
 
     def test_static_source_hygiene_no_fmax_no_em_dash(self):
-        pyx_path = ROOT / "v14_lr_stacked_all.pyx"
+        pyx_path = ROOT / "engines" / "v14_lr_stacked_all.pyx"
         self.assertTrue(pyx_path.exists(), f"Missing source file: {pyx_path}")
         src = pyx_path.read_text(encoding="utf-8")
         self.assertIsNone(

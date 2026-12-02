@@ -16,6 +16,7 @@ BASE_PARQUET = PROC_DIR / "benchmark_chain.parquet"
 HIGH_DIV_PARQUET = PROC_DIR / "benchmark_chain_high_div.parquet"
 
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 from enhanced_binomial_tree import black_scholes_greeks  # noqa: E402
 from v01_crr_pure_python import crr_pure_python  # noqa: E402
@@ -186,15 +187,15 @@ class TestV05Tian(unittest.TestCase):
 
     def test_source_audit_and_build_hygiene(self):
         # Audit Fix B.4: unified build script exists, no per-step compile_step06.py.
-        self.assertTrue((ROOT / "scripts" / "build_cython.py").is_file())
+        self.assertTrue((ROOT / "scripts" / "build" / "build_cython.py").is_file())
         self.assertFalse(
             (ROOT / "scripts" / "compile_step06.py").exists(),
             "Deprecated scripts/compile_step06.py must not exist (use scripts/build_cython.py --target step06)",
         )
 
         # Audit Fix A.3 (zero C99 fmax), A.4 (never branch on d1 >= 0), and zero em dashes.
-        pyx_path = ROOT / "v05_tian.pyx"
-        pxd_path = ROOT / "v05_tian.pxd"
+        pyx_path = ROOT / "engines" / "v05_tian.pyx"
+        pxd_path = ROOT / "engines" / "v05_tian.pxd"
         self.assertTrue(pyx_path.is_file(), "Missing v05_tian.pyx")
         self.assertTrue(pxd_path.is_file(), "Missing v05_tian.pxd")
 

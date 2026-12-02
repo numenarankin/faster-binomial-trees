@@ -1,0 +1,12 @@
+# Core numerical and build dependencies (pinned for NumPy 1.26 / PyArrow ABI compatibility)
+numpy==1.26.4
+scipy>=1.11,<1.15
+pandas==2.3.2
+pyarrow==22.0.0
+cython>=3.0.10
+setuptools>=68.0
+duckdb>=1.0.0
+matplotlib>=3.8.0
+
+# Optional: cloud GPU benchmarking on Modal
+# modal>=0.70.0

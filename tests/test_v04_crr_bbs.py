@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT.parent / "data" / "processed"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v04_crr_bbs
 import v04b_crr_bbsr
@@ -990,9 +991,9 @@ class TestCrrBbsAndBbsr(unittest.TestCase):
     def test_no_c99_fmax_and_nan_propagation(self):
         # Audit Fix A.3: zero C99 fmax in v04_crr_bbs.pxd, v04_crr_bbs.pyx, v04b_crr_bbsr.pyx
         cython_files = [
-            ROOT / "v04_crr_bbs.pxd",
-            ROOT / "v04_crr_bbs.pyx",
-            ROOT / "v04b_crr_bbsr.pyx",
+            ROOT / "engines" / "v04_crr_bbs.pxd",
+            ROOT / "engines" / "v04_crr_bbs.pyx",
+            ROOT / "engines" / "v04b_crr_bbsr.pyx",
         ]
         fmax_re = re.compile(r"\bfmax\b")
         for path in cython_files:
@@ -1171,7 +1172,7 @@ class TestCrrBbsAndBbsr(unittest.TestCase):
             (ROOT / "scripts" / "build_v04_bbs.py").exists(),
             "Fragmented scripts/build_v04_bbs.py must not exist; use scripts/build_cython.py",
         )
-        build_script = ROOT / "scripts" / "build_cython.py"
+        build_script = ROOT / "scripts" / "build" / "build_cython.py"
         self.assertTrue(build_script.exists())
         build_src = build_script.read_text(encoding="utf-8")
         self.assertIn("step05", build_src)
@@ -1179,7 +1180,7 @@ class TestCrrBbsAndBbsr(unittest.TestCase):
         self.assertIn("v04b_crr_bbsr", build_src)
 
         # Audit Fix C: benchmark_v04_crr_bbs.py syntax + optional --include-3600 (do NOT execute it)
-        bench_script = ROOT / "scripts" / "benchmark_v04_crr_bbs.py"
+        bench_script = ROOT / "scripts" / "benchmarks" / "benchmark_v04_crr_bbs.py"
         self.assertTrue(bench_script.exists(), "Missing scripts/benchmark_v04_crr_bbs.py")
         bench_src = bench_script.read_text(encoding="utf-8")
         ast.parse(bench_src, filename=str(bench_script))
@@ -1196,9 +1197,9 @@ class TestCrrBbsAndBbsr(unittest.TestCase):
             "Annotation .html files must stay strictly inside build/, not in repo root",
         )
         step5_files = [
-            ROOT / "v04_crr_bbs.pxd",
-            ROOT / "v04_crr_bbs.pyx",
-            ROOT / "v04b_crr_bbsr.pyx",
+            ROOT / "engines" / "v04_crr_bbs.pxd",
+            ROOT / "engines" / "v04_crr_bbs.pyx",
+            ROOT / "engines" / "v04b_crr_bbsr.pyx",
             bench_script,
             Path(__file__).resolve(),
         ]

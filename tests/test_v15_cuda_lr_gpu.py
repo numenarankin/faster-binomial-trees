@@ -19,6 +19,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 PROC_DIR = ROOT.parent / "data" / "processed"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 try:
     import v15_cuda_lr_gpu as v15

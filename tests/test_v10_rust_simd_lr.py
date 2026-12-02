@@ -9,6 +9,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 PROC_DIR = ROOT.parent / "data" / "processed"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'engines'))
 
 import v09_batch_parallel_lr as v09  # noqa: E402
 import v10_rust_simd_lr as v10  # noqa: E402

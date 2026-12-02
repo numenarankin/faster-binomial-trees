@@ -15,7 +15,7 @@ import pandas as pd
 from scipy.special import erfc as scipy_erfc
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / "scripts"
+SCRIPTS_DIR = ROOT / "scripts" / "data"
 PROC_DIR = ROOT.parent / "data" / "processed"
 
 BASE_PATH = PROC_DIR / "benchmark_chain.parquet"
@@ -557,7 +557,7 @@ class TestReferenceOracleAndMetrics(unittest.TestCase):
 
     # 6. Audit Fix A.3 (No fmax), Audit Fix B.4 (Unified Build & Hygiene), Style Rules
     def test_no_c99_fmax_and_packaging_hygiene(self) -> None:
-        pyx_path = SCRIPTS_DIR / "_reference_oracle.pyx"
+        pyx_path = ROOT / "scripts" / "data" / "_reference_oracle.pyx"
         pyx_src = pyx_path.read_text(encoding="utf-8")
 
         # Tokenize .pyx to verify zero C99 fmax identifiers in code (ignoring comments/strings)
@@ -572,7 +572,7 @@ class TestReferenceOracleAndMetrics(unittest.TestCase):
         )
 
         # Unified build & packaging hygiene (Audit Fix B.4)
-        self.assertTrue((SCRIPTS_DIR / "build_cython.py").is_file())
+        self.assertTrue((ROOT / "scripts" / "build" / "build_cython.py").is_file())
         self.assertEqual(
             Path(oracle.__file__).resolve().parent,
             SCRIPTS_DIR.resolve(),
@@ -584,7 +584,7 @@ class TestReferenceOracleAndMetrics(unittest.TestCase):
             "No duplicate _reference_oracle*.so allowed in repo root",
         )
         self.assertEqual(
-            list(ROOT.rglob("*.md")),
+            [p for p in ROOT.rglob("*.md") if p != ROOT / "README.md"],
             [],
             "No .md files allowed inside faster-binomial-trees/",
         )
@@ -597,7 +597,7 @@ class TestReferenceOracleAndMetrics(unittest.TestCase):
         # Strict zero em-dash check across Step 2 files
         for path in (
             pyx_path,
-            SCRIPTS_DIR / "accuracy_metrics.py",
+            ROOT / "scripts" / "data" / "accuracy_metrics.py",
             SCRIPTS_DIR / "compute_reference_prices.py",
             Path(__file__).resolve(),
         ):
