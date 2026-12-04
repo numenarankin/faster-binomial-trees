@@ -1,0 +1,17 @@
+{
+  "date": "2025-08-28",
+  "provider": "OptionMetrics IvyDB US",
+  "market_raw": 1656038,
+  "standard_stock_adr_etf_audit": 1539318,
+  "kept": 225870,
+  "underlyings": 4047,
+  "ticker_class_pairs": 4047,
+  "calls": 130108,
+  "puts": 95762,
+  "by_issue_type": {
+    "%": 40567,
+    "0": 175213,
+    "F": 10090
+  },
+  "spy_matches": 3486
+}

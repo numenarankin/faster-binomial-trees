@@ -8,6 +8,8 @@ This repository documents the design, mathematical engineering, systems optimiza
 
 On a single NVIDIA H100 GPU, our winning stacked engine (`v16`) prices the same 8,169-contract chain in **0.24 ms** (fixed `N=51`, `RMS = $0.00778`, `362,605x` faster than pure-Python CRR at equal portfolio RMS) or **5.71 ms** at `$0.00010` portfolio RMS (`tol=1e-4`, `P99 |Err| = $0.00035`). Scaled across an 8x GPU cluster on Modal, it prices **10.55 million** historical SPY trades in **55.5 ms** (8x H100, `$0.00049` compute cost) and **53.41 million** SPY, QQQ, and IWM quotes spanning 2008 to 2025 in **0.52 seconds** (8x H200, `$0.0052` compute cost), with **zero NaNs** and **bit-identical (`0.0` max diff)** results between 1 GPU and 8 GPUs.
 
+**Additional WRDS benchmark (August 28, 2025):** Eight H100s priced **225,870 American contracts on 4,047 underlying securities** in **1.098 ms** of warm wall time at 51 steps in the base scenario. Against an independent PDE reference for every contract, RMS error was **$0.00230** and 99th-percentile absolute error was **$0.00567** per share. [SPY and market results, one-tenth-cent targets, and reproduction instructions](experiments/wrds_august_2025/README.md). This is a separate one-day experiment, not the December chain or the 18-year throughput test.
+
 ---
 
 ## Table of Contents

@@ -1,0 +1,12 @@
+{
+  "base": {
+    "spy_overlap": 3486,
+    "spy_reference_rms_difference": 4.024431716726103e-10,
+    "spy_reference_max_difference": 7.178925898188027e-09
+  },
+  "high_div": {
+    "spy_overlap": 3486,
+    "spy_reference_rms_difference": 1.7247033262160347e-10,
+    "spy_reference_max_difference": 1.4545378235197859e-09
+  }
+}

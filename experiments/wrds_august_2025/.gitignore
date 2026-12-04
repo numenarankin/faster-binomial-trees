@@ -1,0 +1,5 @@
+/work/
+/wrds_*.csv
+/.ipynb_checkpoints/
+/.venv/
+*.log
