@@ -8,7 +8,9 @@ This repository documents the design, mathematical engineering, systems optimiza
 
 On a single NVIDIA H100 GPU, our winning stacked engine (`v16`) prices the same 8,169-contract chain in **0.24 ms** (fixed `N=51`, `RMS = $0.00778`, `362,605x` faster than pure-Python CRR at equal portfolio RMS) or **5.71 ms** at `$0.00010` portfolio RMS (`tol=1e-4`, `P99 |Err| = $0.00035`). Scaled across an 8x GPU cluster on Modal, it prices **10.55 million** historical SPY trades in **55.5 ms** (8x H100, `$0.00049` compute cost) and **53.41 million** SPY, QQQ, and IWM quotes spanning 2008 to 2025 in **0.52 seconds** (8x H200, `$0.0052` compute cost), with **zero NaNs** and **bit-identical (`0.0` max diff)** results between 1 GPU and 8 GPUs.
 
-**Additional WRDS benchmark (August 28, 2025):** Eight H100s priced **225,870 American contracts on 4,047 underlying securities** in **1.098 ms** of warm wall time at 51 steps in the base scenario. Against an independent PDE reference for every contract, RMS error was **$0.00230** and 99th-percentile absolute error was **$0.00567** per share. [SPY and market results, one-tenth-cent targets, and reproduction instructions](experiments/wrds_august_2025/README.md). This is a separate one-day experiment, not the December chain or the 18-year throughput test.
+**Additional WRDS benchmark (August 28, 2025):** Eight H100s priced **225,870 American contracts on 4,047 underlying securities** in **1.098 ms** of warm wall time at 51 steps in the base scenario. Against an independent PDE reference for every contract, RMS error was **$0.00230** and 99th-percentile absolute error was **$0.00567** per share. This is a separate one-day experiment, not the December chain or the 18-year throughput test.
+
+At a one-tenth-of-a-penny target (`P99 |Err| ≤ $0.001` per share), the same eight H100s finished both dividend scenarios in **5.59 ms** of summed warm pricing time (**2.74 ms** base + **2.85 ms** high-dividend at fixed `N=201`), for about **`$0.00005`** of Modal H100 compute at the current list rate (`$0.001192` per GPU-second). Setting the adaptive engine to `tol=0.001` took **16.60 ms** / **`$0.00016`**. Modal attaches at most **8 H100s per container**, so this batch is already at the single-node maximum; more GPUs would require multi-node sharding and would mainly cut overhead-limited wall time, not GPU-seconds. Full methodology, SPY one-H100 scores, and reproduction scripts: [experiments/wrds_august_2025](experiments/wrds_august_2025/README.md).
 
 ---
 
@@ -410,7 +412,19 @@ Different workflows require different error norms ($L^2$ portfolio RMS vs. $L^\i
 * **Risk Management & Portfolio Greeks (`tol=1e-4`, `l2` mode):** `RMS = $0.00010`, `P99 = $0.00035` (`Max |Err| = $0.00333` on 15 `hit_nmax` contracts). Sufficient for smooth finite-difference Delta/Gamma/Vega across portfolios of tens of thousands of positions.
 * **Electronic Market Making (Strict Per-Contract Quoting):** Professional market makers quoting penny-wide markets and computing second-order Greeks (Gamma, Vanna, Volga) typically demand **strict per-contract precision (`<= $0.0001` worst-case)** so numerical noise never destabilizes finite-difference hedging or triggers adverse selection. Because `tol_mode="l2"` optimizes *portfolio* RMS rather than every single contract, strict market-making quoting should run our engine in **`tol_mode="uniform"` ($L^\infty$ mode)** with an elevated `n_max` (e.g., `4095`), trading roughly `2x to 3x` higher wall time for uniform per-contract error bounds.
 
-### 8.3 Democratization of Institutional Derivatives Compute
+### 8.3 Measured WRDS Market Day: Speed, Cost, and More GPUs
+
+The August 28, 2025 IvyDB US American stock/ETF/ADR chain (`225,870` contracts; see [experiments/wrds_august_2025](experiments/wrds_august_2025/README.md)) is small enough that **warm pricing is already in the millisecond regime on 8x H100**. Pure GPU compute cost below uses Modal's current H100 SXM5 list price of **`$0.001192` per GPU-second** and excludes container cold-start, data I/O, and reference-oracle generation.
+
+| Workload (both dividend scenarios) | Setting | Summed warm wall | GPU-seconds | Pure H100 compute |
+| :--- | :--- | ---: | ---: | ---: |
+| Fastest tested at `RMS ≤ $0.01` | Fixed `N=51` | **2.17 ms** | 0.0174 | **`$0.000021`** |
+| Fastest tested at `P99 |Err| ≤ $0.001` | Fixed `N=201` | **5.59 ms** | 0.0447 | **`$0.000053`** |
+| Adaptive engine `tol=0.001` | Adaptive | **16.60 ms** | 0.133 | **`$0.000158`** |
+
+**Would more than 8 GPUs help?** Modal currently attaches at most **8 H100s to one container**, and `v16` shards one process across those attached devices. Going past 8 requires multi-node / multi-container sharding. Ideal linear scaling of the measured 8-GPU wall times would cut the one-tenth-cent (`P99 ≤ $0.001`) job from **5.59 ms** toward ~**2.8 ms** on 16 GPUs or ~**1.4 ms** on 32 GPUs, but fixed launch and shard overhead already dominate this ~226k-contract batch, so real gains would be smaller. **GPU-seconds (and therefore pure compute cost) stay about the same under ideal linear scaling**; with imperfect efficiency, more GPUs typically cost the same or more for this one-day batch. Larger historical panels (Section 7) are where additional GPUs buy near-linear wall-time reductions.
+
+### 8.4 Democratization of Institutional Derivatives Compute
 
 Historically, pricing 50+ million American options or running full-market implied volatility and stress-test sweeps required an on-premise quantitative compute cluster costing hundreds of thousands of dollars in hardware and engineering. Demonstrating that:
 
