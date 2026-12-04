@@ -10,7 +10,7 @@ On a single NVIDIA H100 GPU, our winning stacked engine (`v16`) prices the same 
 
 **Additional WRDS benchmark (August 28, 2025):** Eight H100s priced **225,870 American contracts on 4,047 underlying securities** in **1.098 ms** of warm wall time at 51 steps in the base scenario. Against an independent PDE reference for every contract, RMS error was **$0.00230** and 99th-percentile absolute error was **$0.00567** per share. This is a separate one-day experiment, not the December chain or the 18-year throughput test.
 
-At a one-tenth-of-a-penny target (`P99 |Err| ≤ $0.001` per share), the same eight H100s finished both dividend scenarios in **5.59 ms** of summed warm pricing time (**2.74 ms** base + **2.85 ms** high-dividend at fixed `N=201`), for about **`$0.00005`** of Modal H100 compute at the current list rate (`$0.001192` per GPU-second). Setting the adaptive engine to `tol=0.001` took **16.60 ms** / **`$0.00016`**. Modal attaches at most **8 H100s per container**, so this batch is already at the single-node maximum; more GPUs would require multi-node sharding and would mainly cut overhead-limited wall time, not GPU-seconds. Full methodology, SPY one-H100 scores, and reproduction scripts: [experiments/wrds_august_2025](experiments/wrds_august_2025/README.md).
+At a one-tenth-of-a-penny target (`P99 |Err| ≤ $0.001` per share), the same eight H100s finished both dividend scenarios in **5.59 ms** of summed warm pricing time (**2.74 ms** base + **2.85 ms** high-dividend at fixed `N=201`), for about **`$0.00005`** of Modal H100 compute at the current list rate (`$0.001192` per GPU-second). Setting the adaptive engine to `tol=0.001` took **16.60 ms** / **`$0.00016`**. Modal attaches at most **8 H100s per container**, so this batch is already at the single-node maximum; more GPUs would require multi-node sharding and would mainly cut overhead-limited wall time, not GPU-seconds. Against **QuantLib 1.44** on the same August chains (Apple M5 Max CPU), no stock American engine — binomial CRR/LR, QD+, QD-FP, BAW/BS/Ju, or coarse FD — matched GPU wall time; the fastest competitive-accuracy CPU engine (`QdFpAmericanEngine` fast scheme) still needed **~4.3 s** for the market day versus **1.10 ms** on 8x H100. Full methodology, SPY one-H100 scores, and reproduction scripts: [experiments/wrds_august_2025](experiments/wrds_august_2025/README.md).
 
 ---
 
@@ -424,7 +424,38 @@ The August 28, 2025 IvyDB US American stock/ETF/ADR chain (`225,870` contracts; 
 
 **Would more than 8 GPUs help?** Modal currently attaches at most **8 H100s to one container**, and `v16` shards one process across those attached devices. Going past 8 requires multi-node / multi-container sharding. Ideal linear scaling of the measured 8-GPU wall times would cut the one-tenth-cent (`P99 ≤ $0.001`) job from **5.59 ms** toward ~**2.8 ms** on 16 GPUs or ~**1.4 ms** on 32 GPUs, but fixed launch and shard overhead already dominate this ~226k-contract batch, so real gains would be smaller. **GPU-seconds (and therefore pure compute cost) stay about the same under ideal linear scaling**; with imperfect efficiency, more GPUs typically cost the same or more for this one-day batch. Larger historical panels (Section 7) are where additional GPUs buy near-linear wall-time reductions.
 
-### 8.4 Democratization of Institutional Derivatives Compute
+### 8.4 QuantLib Comparison on the August WRDS Day
+
+We re-priced the same August 28, 2025 contracts with **QuantLib 1.44** on an Apple M5 Max CPU and scored every price against the same independent American PDE references used for the H100 runs. QuantLib wall times include per-contract process/option construction (realistic library usage). GPU numbers below are Modal warm medians for `v16`.
+
+#### Binomial engines (`BinomialVanillaEngine`)
+
+QuantLib's plain CRR / Leisen–Reimer trees have **no Richardson extrapolation**, so at equal step count they are both slower and less accurate than `v16` (LR + Richardson).
+
+| Chain | QuantLib setting | Warm wall | RMS / P99 | GPU reference | GPU wall | GPU RMS / P99 | GPU speedup |
+| :--- | :--- | ---: | :--- | :--- | ---: | :--- | ---: |
+| SPY (3,486) | CRR `N=51`, 1 core | 108 ms | $0.080 / $0.367 | 1x H100 `N=51` | **0.168 ms** | $0.0064 / $0.0133 | **~640x** |
+| Market (225,870) | CRR `N=51`, 1 core | 6.97 s | $0.059 / $0.240 | 8x H100 `N=51` | **1.098 ms** | $0.0023 / $0.0057 | **~6,350x** |
+| Market | CRR `N=51`, 8 cores | 4.80 s | $0.059 / $0.240 | 8x H100 `N=51` | **1.098 ms** | $0.0023 / $0.0057 | **~4,370x** |
+| Market | LR `N=201`, 8 cores | 25.4 s | $0.0049 / $0.0067 | 8x H100 `N=201` | **2.742 ms** | $0.00044 / $0.00073 | **~9,300x** |
+
+#### Non-binomial American engines
+
+We also timed QuantLib's analytic / fixed-point / FD American engines: Barone–Adesi–Whaley, Bjerksund–Stensland, Ju–Zhong, **QD+** (`QdPlusAmericanEngine`), **QD-FP** (`QdFpAmericanEngine` fast and accurate schemes), and coarse `FdBlackScholesVanillaEngine` grids.
+
+| Chain | QuantLib engine | Warm wall | RMS / P99 | vs GPU | Outcome |
+| :--- | :--- | ---: | :--- | :--- | :--- |
+| SPY | `QdFp` fast, 1 core | 86.2 ms | **$0.00019 / $0.00047** | 1x H100 `N=51` (**0.168 ms**, RMS $0.0064) | **~512x slower**; ~34x tighter RMS |
+| SPY | `QdFp` accurate, 1 core | 298 ms | **$5.9e-6 / $3.3e-5** | 1x H100 `N=51` | ~1,770x slower; near-oracle |
+| SPY | QD+ / Ju / BAW / BS, 1 core | 61–89 ms | $0.016–$0.129 | 1x H100 `N=51` | slower and less accurate than GPU |
+| SPY | FD 100×100, 1 core | 995 ms | $0.041 / $0.185 | 1x H100 `N=51` | ~5,900x slower |
+| Market | `QdFp` fast, 8 cores | **4.31 s** | **$7.7e-5 / $1.3e-4** | 8x H100 `N=51` (**1.10 ms**) / `N=201` (**2.74 ms**) | **~3,900x / ~1,600x slower**; tighter than GPU `N=201` |
+| Market | `QdFp` accurate, 8 cores | 9.31 s | **$3.5e-6 / $6.2e-6** | 8x H100 `N=201` | ~3,400x slower; best QuantLib accuracy |
+| Market | QD+ / Ju / BAW / BS, 8 cores | 3.5–4.3 s | $0.010–$0.105 | 8x H100 `N=51` | lose on both speed and accuracy |
+
+**Takeaway:** No QuantLib American engine tested here matches multi-GPU `v16` wall time on this WRDS day. The only CPU engines that beat fixed-`N` GPU error norms are **`QdFpAmericanEngine`** (Andersen–Lake–Offengenden fixed-point), and they remain three orders of magnitude slower than eight H100s.
+
+### 8.5 Democratization of Institutional Derivatives Compute
 
 Historically, pricing 50+ million American options or running full-market implied volatility and stress-test sweeps required an on-premise quantitative compute cluster costing hundreds of thousands of dollars in hardware and engineering. Demonstrating that:
 
