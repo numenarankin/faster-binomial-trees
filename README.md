@@ -16,6 +16,7 @@ At a one-tenth-of-a-penny target (`P99 |Err| ≤ $0.001` per share), the same ei
 
 ## Table of Contents
 
+0. [Presentation Outline](#0-presentation-outline)
 1. [What Are Binomial Trees and Why Do They Matter?](#1-what-are-binomial-trees-and-why-do-they-matter)
 2. [Benchmark Methodology, Oracle Accuracy, and Project Scope](#2-benchmark-methodology-oracle-accuracy-and-project-scope)
 3. [Sequential Algorithm Evolution: Math, CS, and What Failed](#3-sequential-algorithm-evolution-math-cs-and-what-failed)
@@ -25,6 +26,51 @@ At a one-tenth-of-a-penny target (`P99 |Err| ≤ $0.001` per share), the same ei
 7. [Real-World Market Scale: 18 Years of SPY, QQQ, and IWM on 8x GPUs](#7-real-world-market-scale-18-years-of-spy-qqq-and-iwm-on-8x-gpus)
 8. [Economic and Practical Implications](#8-economic-and-practical-implications)
 9. [Quickstart, Data Pipeline, and Reproducibility](#9-quickstart-data-pipeline-and-reproducibility)
+
+---
+
+## 0. Presentation Outline
+
+~8 minutes total. Speaker order and talking points map onto the numbered sections below.
+
+### Intro — Kai
+Brief framing: who we are, what this project is, and how the talk will flow (problem → methods → results → implications).
+
+### Jason — The problem (~1 min)
+*What are we doing, and why does it matter?*
+- What are binomial trees?
+- What is Cox–Ross–Rubinstein (CRR)?
+- Why do we care about American option trees in particular?
+- Can we make them faster without giving up usable accuracy?
+
+→ Sections [1](#1-what-are-binomial-trees-and-why-do-they-matter)–[2](#2-benchmark-methodology-oracle-accuracy-and-project-scope)
+
+### Rankin — The enhancements (~3 min)
+*How are we doing it?*
+- The three improvements from the original assignment
+- The additional layers we stacked on top (numerical, algorithmic, and systems)
+- The theory for why each layer should help: the math of why one algorithm is faster or more accurate than another at equal error
+
+→ Sections [3](#3-sequential-algorithm-evolution-math-cs-and-what-failed)–[5](#5-gpu-hardware-engineering-and-serverless-cloud-deployment)
+
+### Kai — Benchmarking (~2 min)
+*What were the results?*
+- What actually happened when we measured the stack
+- Headline speed and accuracy results (CPU `v14r`, GPU `v16`, WRDS market day, QuantLib comparisons)
+- What worked, what did not, and why the failures failed
+
+→ Sections [3](#3-sequential-algorithm-evolution-math-cs-and-what-failed) (failures), [6](#6-benchmark-results-single-chain-accuracy-tail-errors-and-hardware-comparison)–[7](#7-real-world-market-scale-18-years-of-spy-qqq-and-iwm-on-8x-gpus), and [8.4](#84-quantlib-comparison-on-the-august-wrds-day)
+
+### Chelsea — Implications (~2 min)
+*What do the results mean, and why does that matter?*
+- The accuracy vs. speed tradeoff in practice
+- Why wall-clock speed matters for research, risk, and trading workflows
+- Structural meaning: pricing compute stops being the scarce resource
+- Who benefits — including individual investors and small teams who can now run binomial trees at meaningful scale on a laptop or cheap cloud GPUs
+- Honest limits: our baseline is a textbook CRR tree, not a production institutional pricer, so the relative speedups are partly against a deliberately slow starting point
+- Closing note: the absolute times and cloud economics still open the door; availability of these algorithms plus on-demand cloud compute democratizes access to pricing machinery that used to sit behind desk clusters — and, with it, more of the research and order-flow analysis that depends on that machinery
+
+→ Section [8](#8-economic-and-practical-implications)
 
 ---
 
@@ -474,12 +520,16 @@ To remove the GPU-vs-laptop confounder, we also timed QuantLib **QD+** and **QdF
 
 ### 8.5 Democratization of Institutional Derivatives Compute
 
-Historically, pricing 50+ million American options or running full-market implied volatility and stress-test sweeps required an on-premise quantitative compute cluster costing hundreds of thousands of dollars in hardware and engineering. Demonstrating that:
+Historically, pricing tens of millions of American options — or running full-market implied-volatility and stress-test sweeps — required an on-premise quantitative compute cluster. Demonstrating that:
 
-1. A single consumer laptop (`v14r`, Rust AVX2) prices an entire 8,169-contract SPY chain to `$0.00039` RMS in **`2.29 ms`**, and
+1. A single consumer laptop (`v14r`) prices an entire 8,169-contract SPY chain to `$0.00039` RMS in **`2.29 ms`**, and
 2. An on-demand serverless GPU node (`v16`, Modal) prices **18 years of SPY, QQQ, and IWM options (53.4M contracts) in `0.52 seconds` for under a penny of GPU compute**
 
-shifts the competitive bottleneck in derivatives trading and research completely away from numerical pricing compute toward **data quality, volatility surface modeling (local/stochastic vol, discrete dividends, term-structure borrow rates), and execution alpha**.
+shifts the scarce resource away from numerical pricing cycles toward **data quality, volatility-surface modeling (local/stochastic vol, discrete dividends, term-structure borrow rates), and execution alpha**.
+
+**Who benefits.** Individual investors, students, and small research teams can run binomial trees at chain- and history-scale without a desk cluster. Cloud GPUs make the same stack available by the second instead of by the capital budget.
+
+**Honest limits.** Our pedagogical baseline is textbook pure-Python CRR — deliberately slow — so headline “× faster than v01” figures are partly relative to that starting point, not to every institutional American engine. Even so, the absolute wall times (sub-millisecond CPU chains; ~1 ms for a full-market WRDS day on 8x H100) and the QuantLib head-to-heads show that open algorithms plus rented accelerators meaningfully widen who can price, backtest, and analyze American option order flow.
 
 ---
 
