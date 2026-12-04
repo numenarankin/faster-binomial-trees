@@ -72,6 +72,24 @@ Brief framing: who we are, what this project is, and how the talk will flow (pro
 
 → Section [8](#8-economic-and-practical-implications)
 
+### Slide figures (by speaker)
+
+PNG charts live in [`assets/presentation/`](assets/presentation/). Filenames start with the speaker they support:
+
+| File | Helps |
+| :--- | :--- |
+| `kai_intro_talk_roadmap.png` | Kai — intro roadmap |
+| `jason_american_tree_mental_model.png` | Jason — why Americans need a tree |
+| `jason_why_naive_trees_are_expensive.png` | Jason — O(N²) cost |
+| `rankin_enhancement_speedup_ladder.png` | Rankin — stacked speedups |
+| `rankin_why_LR_richardson_uses_fewer_nodes.png` | Rankin — fewer nodes at equal accuracy |
+| `kai_headline_wall_times_spy_and_gpu.png` | Kai — headline timings |
+| `kai_same_mac_v14r_vs_quantlib_spy.png` | Kai — local v14r vs QuantLib |
+| `kai_what_worked_and_what_failed.png` | Kai — wins vs failures |
+| `chelsea_accuracy_vs_speed_pareto_spy.png` | Chelsea — accuracy vs speed |
+| `chelsea_democratization_wall_times_across_scales.png` | Chelsea — scale / access |
+| `chelsea_who_benefits_from_fast_trees.png` | Chelsea — who benefits |
+
 ---
 
 ## 1. What Are Binomial Trees and Why Do They Matter?
