@@ -74,7 +74,13 @@ Brief framing: who we are, what this project is, and how the talk will flow (pro
 
 ### Slide figures (by speaker)
 
-PNG charts live in [`assets/presentation/`](assets/presentation/). Filenames start with the speaker they support:
+PNG charts live in [`assets/presentation/`](assets/presentation/). Filenames start with the speaker they support. To regenerate after editing numbers or layout:
+
+```bash
+python3 scripts/presentation/make_presentation_charts.py
+```
+
+Inputs: [`assets/presentation/chart_data.json`](assets/presentation/chart_data.json). Plotting code: [`scripts/presentation/make_presentation_charts.py`](scripts/presentation/make_presentation_charts.py).
 
 | File | Helps |
 | :--- | :--- |

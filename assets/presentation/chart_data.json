@@ -1,0 +1,41 @@
+{
+  "description": "Aggregate numbers for presentation charts. Edit freely; then re-run scripts/presentation/make_presentation_charts.py.",
+  "spy_local_v14r_vs_quantlib": {
+    "host": "Apple M5 Max",
+    "n_contracts": 3486,
+    "cases": {
+      "v14r_N51": {"wall_median_ms": 0.69, "rms": 0.00644103, "p99": 0.0132647},
+      "v14r_tol1e-3": {"wall_median_ms": 0.958, "rms": 0.00033941, "p99": 0.00144701},
+      "v14r_tol1e-4": {"wall_median_ms": 1.94, "rms": 0.000103503, "p99": 0.00031886},
+      "v14r_N51_1t": {"wall_median_ms": 1.636, "rms": 0.00644103, "p99": 0.0132647},
+      "ql_qdplus": {"wall_median_ms": 94.012, "rms": 0.0161483, "p99": 0.0837203},
+      "ql_qdfp_fast": {"wall_median_ms": 93.673, "rms": 0.000190614, "p99": 0.000466689},
+      "ql_qdfp_accurate": {"wall_median_ms": 307.211, "rms": 5.92934e-06, "p99": 3.33227e-05}
+    }
+  },
+  "gpu_headlines": {
+    "spy_1xH100_N51_wall_ms": 0.16829,
+    "spy_1xH100_N51_rms": 0.006441,
+    "market_8xH100_N51_wall_ms": 1.097717,
+    "both_scen_p99_0p001_wall_ms": 5.59,
+    "both_scen_p99_0p001_cost_usd": 0.00005,
+    "etf_18y_8xH200_wall_s": 0.52,
+    "etf_18y_8xH200_cost_usd": 0.0052
+  },
+  "enhancement_ladder_speedup_vs_v01": {
+    "labels": [
+      "v01\nPure Py CRR",
+      "v03\nCython",
+      "v04b\nCRR+BBSR",
+      "v06b\nLR+Rich.",
+      "v09b\nOpenMP",
+      "v14r\nRust stack",
+      "v16\n1×H100"
+    ],
+    "speedups": [1, 361, 4535, 42692, 70285, 70093, 362605]
+  },
+  "nodes_at_cent_rms": {
+    "crr_N500": 125751,
+    "lr_richardson_N31": 664
+  }
+}
