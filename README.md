@@ -10,7 +10,7 @@ On a single NVIDIA H100 GPU, our winning stacked engine (`v16`) prices the same 
 
 **Additional WRDS benchmark (August 28, 2025):** Eight H100s priced **225,870 American contracts on 4,047 underlying securities** in **1.098 ms** of warm wall time at 51 steps in the base scenario. Against an independent PDE reference for every contract, RMS error was **$0.00230** and 99th-percentile absolute error was **$0.00567** per share. This is a separate one-day experiment, not the December chain or the 18-year throughput test.
 
-At a one-tenth-of-a-penny target (`P99 |Err| ≤ $0.001` per share), the same eight H100s finished both dividend scenarios in **5.59 ms** of summed warm pricing time (**2.74 ms** base + **2.85 ms** high-dividend at fixed `N=201`), for about **`$0.00005`** of Modal H100 compute at the current list rate (`$0.001192` per GPU-second). Setting the adaptive engine to `tol=0.001` took **16.60 ms** / **`$0.00016`**. Modal attaches at most **8 H100s per container**, so this batch is already at the single-node maximum; more GPUs would require multi-node sharding and would mainly cut overhead-limited wall time, not GPU-seconds. Against **QuantLib 1.44** on the same August chains (Apple M5 Max CPU), no stock American engine — binomial CRR/LR, QD+, QD-FP, BAW/BS/Ju, or coarse FD — matched GPU wall time; the fastest competitive-accuracy CPU engine (`QdFpAmericanEngine` fast scheme) still needed **~4.3 s** for the market day versus **1.10 ms** on 8x H100. Full methodology, SPY one-H100 scores, and reproduction scripts: [experiments/wrds_august_2025](experiments/wrds_august_2025/README.md).
+At a one-tenth-of-a-penny target (`P99 |Err| ≤ $0.001` per share), the same eight H100s finished both dividend scenarios in **5.59 ms** of summed warm pricing time (**2.74 ms** base + **2.85 ms** high-dividend at fixed `N=201`), for about **`$0.00005`** of Modal H100 compute at the current list rate (`$0.001192` per GPU-second). Setting the adaptive engine to `tol=0.001` took **16.60 ms** / **`$0.00016`**. Modal attaches at most **8 H100s per container**, so this batch is already at the single-node maximum; more GPUs would require multi-node sharding and would mainly cut overhead-limited wall time, not GPU-seconds. Against **QuantLib 1.44** on the same August chains (Apple M5 Max CPU), no stock American engine — binomial CRR/LR, QD+, QD-FP, BAW/BS/Ju, or coarse FD — matched GPU wall time; the fastest competitive-accuracy CPU engine (`QdFpAmericanEngine` fast scheme) still needed **~4.3 s** for the market day versus **1.10 ms** on 8x H100. On the same Mac, our best CPU engine (`v14r`) beat QuantLib QD+ and QdFp-fast by about **~100x to 135x** on the SPY chain (and still **~18x to 57x** at one thread). Full methodology, SPY one-H100 scores, and reproduction scripts: [experiments/wrds_august_2025](experiments/wrds_august_2025/README.md).
 
 ---
 
@@ -454,6 +454,23 @@ We also timed QuantLib's analytic / fixed-point / FD American engines: Barone–
 | Market | QD+ / Ju / BAW / BS, 8 cores | 3.5–4.3 s | $0.010–$0.105 | 8x H100 `N=51` | lose on both speed and accuracy |
 
 **Takeaway:** No QuantLib American engine tested here matches multi-GPU `v16` wall time on this WRDS day. The only CPU engines that beat fixed-`N` GPU error norms are **`QdFpAmericanEngine`** (Andersen–Lake–Offengenden fixed-point), and they remain three orders of magnitude slower than eight H100s.
+
+#### Same-hardware CPU head-to-head: `v14r` vs QD+ / QdFp (SPY only)
+
+To remove the GPU-vs-laptop confounder, we also timed QuantLib **QD+** and **QdFp** against our best non-GPU engine (`v14r` stacked LR + Richardson) on the **same Apple M5 Max** host, August 28 SPY base chain (`3,486` contracts), scored to the same PDE reference. On this ARM machine `v14r` runs its scalar path (`AVX2 unavailable`); QuantLib engines are serial per-contract C++.
+
+| Engine | Setting | Warm wall | RMS | P99 |
+| :--- | :--- | ---: | ---: | ---: |
+| **`v14r`** | fixed `N=51`, 18 threads | **0.690 ms** | $0.00644 | $0.0133 |
+| **`v14r`** | adaptive `tol=1e-3`, 18 threads | **0.958 ms** | $0.00034 | $0.00145 |
+| **`v14r`** | adaptive `tol=1e-4`, 18 threads | **1.940 ms** | $0.00010 | $0.00032 |
+| **`v14r`** | fixed `N=51`, 1 thread | **1.636 ms** | $0.00644 | $0.0133 |
+| **`v14r`** | adaptive `tol=1e-3`, 1 thread | **5.264 ms** | $0.00034 | $0.00145 |
+| QuantLib **QD+** | serial | 94.0 ms | $0.0161 | $0.0837 |
+| QuantLib **QdFp-fast** | serial | 93.7 ms | $0.00019 | $0.00047 |
+| QuantLib **QdFp-accurate** | serial | 307 ms | $5.9e-6 | $3.3e-5 |
+
+**Same-host takeaway:** `v14r` is about **~100x to 135x** faster than QD+ / QdFp-fast at 18 threads, and still **~18x to 57x** faster when locked to one thread. QdFp is tighter than fixed-`N` `v14r`; at adaptive `tol=1e-4`, `v14r` reaches a similar accuracy band to QdFp-fast while remaining **~48x** faster. QD+ loses on both speed and accuracy.
 
 ### 8.5 Democratization of Institutional Derivatives Compute
 
